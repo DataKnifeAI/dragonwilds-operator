@@ -56,7 +56,8 @@ func BuildPVC(server *dragonwildsv1alpha1.DragonwildsServer) *corev1.PersistentV
 			Labels:    labelsFor(server),
 		},
 		Spec: corev1.PersistentVolumeClaimSpec{
-			AccessModes: []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
+			// RWX: NFS-backed; server-manager + backup CronJob mount together.
+			AccessModes: []corev1.PersistentVolumeAccessMode{corev1.ReadWriteMany},
 			Resources: corev1.VolumeResourceRequirements{
 				Requests: corev1.ResourceList{
 					corev1.ResourceStorage: resource.MustParse(size),

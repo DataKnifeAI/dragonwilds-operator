@@ -108,6 +108,13 @@ func TestBuildBackupCronJob(t *testing.T) {
 	if pvc.Name != "ashenfall-home-backups" {
 		t.Fatalf("pvc = %q", pvc.Name)
 	}
+	if len(pvc.Spec.AccessModes) != 1 || pvc.Spec.AccessModes[0] != corev1.ReadWriteMany {
+		t.Fatalf("backup PVC accessModes = %v, want RWX", pvc.Spec.AccessModes)
+	}
+	data := BuildPVC(server)
+	if len(data.Spec.AccessModes) != 1 || data.Spec.AccessModes[0] != corev1.ReadWriteMany {
+		t.Fatalf("data PVC accessModes = %v, want RWX", data.Spec.AccessModes)
+	}
 }
 
 func TestDesiredSecret(t *testing.T) {

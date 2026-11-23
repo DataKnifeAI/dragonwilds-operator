@@ -67,7 +67,8 @@ func BuildBackupPVC(server *dragonwildsv1alpha1.DragonwildsServer) *corev1.Persi
 			Labels:    backupLabels(server),
 		},
 		Spec: corev1.PersistentVolumeClaimSpec{
-			AccessModes: []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
+			// RWX: NFS-backed; game pod and backup Job mount concurrently.
+			AccessModes: []corev1.PersistentVolumeAccessMode{corev1.ReadWriteMany},
 			Resources: corev1.VolumeResourceRequirements{
 				Requests: corev1.ResourceList{
 					corev1.ResourceStorage: resource.MustParse(size),
@@ -88,7 +89,16 @@ func BuildBackupCronJob(server *dragonwildsv1alpha1.DragonwildsServer) *batchv1.
 STAMP=$(date -u +%%Y%%m%%dT%%H%%M%%SZ)
 DEST=/backups/${STAMP}.tar.gz
 echo "backing up /data -> ${DEST}"
-tar -C /data -czf "${DEST}" .
+# NFS root_squash / game-owned paths can deny a few files; keep archive if tar
+# exits 1 (warnings). Exit 2+ is fatal. Skip sentry crash-pad noise.
+set +e
+tar -C /data --exclude='./RSDragonwilds/.sentry-native' -czf "${DEST}" .
+rc=$?
+set -e
+if [ "$rc" -gt 1 ] || [ ! -s "${DEST}" ]; then
+  echo "tar failed rc=${rc}" >&2
+  exit "${rc:-1}"
+fi
 echo "pruning to last %d archives"
 ls -1t /backups/*.tar.gz 2>/dev/null | tail -n +%s | xargs -r rm -f
 ls -lah /backups/
