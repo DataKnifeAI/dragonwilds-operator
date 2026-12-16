@@ -26,12 +26,18 @@ const (
 
 	ManagedBy            = "dragonwilds-operator"
 	ComponentGame        = "game-server"
+	AppName              = "dragonwilds-server"
+	VolumeData           = "data"
+	VolumeBackups        = "backups"
+	verbGet              = "get"
+	verbPatch            = "patch"
+	verbUpdate           = "update"
 	AnnotationConfigHash = "dragonwilds.dataknife.ai/config-hash"
 )
 
 func labelsFor(server *dragonwildsv1alpha1.DragonwildsServer) map[string]string {
 	return map[string]string{
-		LabelAppName:      "dragonwilds-server",
+		LabelAppName:      AppName,
 		LabelAppInstance:  server.Name,
 		LabelAppManagedBy: ManagedBy,
 		LabelAppComponent: ComponentGame,
