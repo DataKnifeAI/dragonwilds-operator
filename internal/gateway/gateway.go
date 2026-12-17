@@ -35,6 +35,15 @@ const (
 	ListenerGameUDP   = "game-udp"
 	ListenerBeaconUDP = "beacon-udp"
 	defaultClassName  = "envoy"
+
+	labelAppName      = "app.kubernetes.io/name"
+	labelAppInstance  = "app.kubernetes.io/instance"
+	labelAppManagedBy = "app.kubernetes.io/managed-by"
+	labelAppComponent = "app.kubernetes.io/component"
+	appName           = "dragonwilds-server"
+	managedBy         = "dragonwilds-operator"
+	componentEnvoyGW  = "envoy-gateway"
+	componentGame     = "game-server"
 )
 
 // Names holds derived Gateway resource names.
@@ -75,19 +84,19 @@ func className(spec dragonwildsv1alpha1.DragonwildsServerSpec) string {
 
 func gatewayLabels(server *dragonwildsv1alpha1.DragonwildsServer) map[string]string {
 	return map[string]string{
-		"app.kubernetes.io/name":       "dragonwilds-server",
-		"app.kubernetes.io/instance":   server.Name,
-		"app.kubernetes.io/managed-by": "dragonwilds-operator",
-		"app.kubernetes.io/component":  "envoy-gateway",
+		labelAppName:      appName,
+		labelAppInstance:  server.Name,
+		labelAppManagedBy: managedBy,
+		labelAppComponent: componentEnvoyGW,
 	}
 }
 
 func podSelector(server *dragonwildsv1alpha1.DragonwildsServer) map[string]string {
 	return map[string]string{
-		"app.kubernetes.io/name":       "dragonwilds-server",
-		"app.kubernetes.io/instance":   server.Name,
-		"app.kubernetes.io/managed-by": "dragonwilds-operator",
-		"app.kubernetes.io/component":  "game-server",
+		labelAppName:      appName,
+		labelAppInstance:  server.Name,
+		labelAppManagedBy: managedBy,
+		labelAppComponent: componentGame,
 	}
 }
 
@@ -172,13 +181,13 @@ func BuildGateway(server *dragonwildsv1alpha1.DragonwildsServer) *gatewayv1.Gate
 			Listeners: []gatewayv1.Listener{
 				{
 					Name:          gatewayv1.SectionName(ListenerGameUDP),
-					Port:          gatewayv1.PortNumber(config.GamePort(server.Spec)),
+					Port:          config.GamePort(server.Spec),
 					Protocol:      gatewayv1.UDPProtocolType,
 					AllowedRoutes: sameNS,
 				},
 				{
 					Name:          gatewayv1.SectionName(ListenerBeaconUDP),
-					Port:          gatewayv1.PortNumber(config.BeaconPort(server.Spec)),
+					Port:          config.BeaconPort(server.Spec),
 					Protocol:      gatewayv1.UDPProtocolType,
 					AllowedRoutes: sameNS,
 				},
@@ -208,7 +217,7 @@ func BuildUDPRoute(server *dragonwildsv1alpha1.DragonwildsServer, routeName, lis
 				BackendRefs: []gatewayv1.BackendRef{{
 					BackendObjectReference: gatewayv1.BackendObjectReference{
 						Name: gatewayv1.ObjectName(names.EnvoySvc),
-						Port: ptr.To(gatewayv1.PortNumber(port)),
+						Port: ptr.To(port),
 					},
 				}},
 			}},

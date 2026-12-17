@@ -170,9 +170,9 @@ func GatewayEnabled(spec dragonwildsv1alpha1.DragonwildsServerSpec) bool {
 }
 
 const (
-	DefaultBackupSchedule     = "0 4 * * *"
-	DefaultBackupRetain       = int32(7)
-	DefaultBackupImage        = "busybox:1.36"
+	DefaultBackupSchedule         = "0 4 * * *"
+	DefaultBackupRetain           = int32(7)
+	DefaultBackupImage            = "busybox:1.36"
 	DefaultServerManagerPort      = int32(8088)
 	DefaultServerManagerHTTPSPort = int32(443)
 	DefaultServerManagerImage     = "harbor.dataknife.net/library/dragonwilds-operator:v0.2.2"

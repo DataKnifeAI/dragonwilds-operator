@@ -33,7 +33,15 @@ import (
 	dragonwildsv1alpha1 "github.com/DataKnifeAI/dragonwilds-operator/api/v1alpha1"
 )
 
-const DefaultUser = "admin"
+const (
+	DefaultUser = "admin"
+
+	jsonKeyError   = "error"
+	jsonKeyMessage = "message"
+	jsonKeyBackups = "backups"
+
+	errK8sUnavailable = "kubernetes client unavailable"
+)
 
 // Config wires the HTTP admin UI.
 type Config struct {
@@ -118,12 +126,12 @@ func (s *Server) handleUI(w http.ResponseWriter, _ *http.Request) {
 
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Runtime == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "kubernetes client unavailable"})
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{jsonKeyError: errK8sUnavailable})
 		return
 	}
 	server, err := s.cfg.Runtime.GetServer(r.Context())
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		writeJSON(w, http.StatusInternalServerError, map[string]any{jsonKeyError: err.Error()})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -131,7 +139,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"namespace":          server.Namespace,
 		"phase":              server.Status.Phase,
 		"ready":              server.Status.Ready,
-		"message":            server.Status.Message,
+		jsonKeyMessage:       server.Status.Message,
 		"connectionAddress":  server.Status.ConnectionAddress,
 		"connectionPort":     server.Status.ConnectionPort,
 		"beaconPort":         server.Status.BeaconPort,
@@ -154,14 +162,14 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleRestart(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Runtime == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "kubernetes client unavailable"})
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{jsonKeyError: errK8sUnavailable})
 		return
 	}
 	if err := s.cfg.Runtime.Restart(r.Context()); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		writeJSON(w, http.StatusInternalServerError, map[string]any{jsonKeyError: err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Deployment restart requested (Recreate)"})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, jsonKeyMessage: "Deployment restart requested (Recreate)"})
 }
 
 type settingsBody struct {
@@ -176,17 +184,17 @@ type settingsBody struct {
 
 func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Runtime == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "kubernetes client unavailable"})
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{jsonKeyError: errK8sUnavailable})
 		return
 	}
 	var body settingsBody
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid JSON"})
+		writeJSON(w, http.StatusBadRequest, map[string]any{jsonKeyError: "invalid JSON"})
 		return
 	}
 	server, err := s.cfg.Runtime.GetServer(r.Context())
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		writeJSON(w, http.StatusInternalServerError, map[string]any{jsonKeyError: err.Error()})
 		return
 	}
 	if body.ServerName != nil {
@@ -197,7 +205,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.Players != nil {
 		if *body.Players < 1 || *body.Players > 6 {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "players must be 1–6"})
+			writeJSON(w, http.StatusBadRequest, map[string]any{jsonKeyError: "players must be 1–6"})
 			return
 		}
 		server.Spec.Players = *body.Players
@@ -215,10 +223,10 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		server.Spec.Update.ValidateOnStart = *body.ValidateOnStart
 	}
 	if err := s.cfg.Runtime.UpdateServer(r.Context(), server); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		writeJSON(w, http.StatusInternalServerError, map[string]any{jsonKeyError: err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "settings saved — restart to apply env/ini"})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, jsonKeyMessage: "settings saved — restart to apply env/ini"})
 }
 
 type passwordBody struct {
@@ -229,12 +237,12 @@ type passwordBody struct {
 
 func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Runtime == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "kubernetes client unavailable"})
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{jsonKeyError: errK8sUnavailable})
 		return
 	}
 	var body passwordBody
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid JSON"})
+		writeJSON(w, http.StatusBadRequest, map[string]any{jsonKeyError: "invalid JSON"})
 		return
 	}
 	key := ""
@@ -244,21 +252,21 @@ func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request) {
 	case "admin":
 		key = dragonwildsv1alpha1.SecretKeyAdminPassword
 	default:
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "kind must be world or admin"})
+		writeJSON(w, http.StatusBadRequest, map[string]any{jsonKeyError: "kind must be world or admin"})
 		return
 	}
 	pass := body.Password
 	if body.Generate {
 		b := make([]byte, 12)
 		if _, err := rand.Read(b); err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			writeJSON(w, http.StatusInternalServerError, map[string]any{jsonKeyError: err.Error()})
 			return
 		}
 		pass = hex.EncodeToString(b)
 	}
 	secret, err := s.cfg.Runtime.GetSecret(r.Context())
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		writeJSON(w, http.StatusInternalServerError, map[string]any{jsonKeyError: err.Error()})
 		return
 	}
 	if secret.Data == nil {
@@ -266,10 +274,10 @@ func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	secret.Data[key] = []byte(pass)
 	if err := s.cfg.Runtime.UpdateSecret(r.Context(), secret); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		writeJSON(w, http.StatusInternalServerError, map[string]any{jsonKeyError: err.Error()})
 		return
 	}
-	out := map[string]any{"ok": true, "message": "password updated — restart to apply"}
+	out := map[string]any{"ok": true, jsonKeyMessage: "password updated — restart to apply"}
 	if body.Generate {
 		out["password"] = pass
 	}
@@ -279,7 +287,7 @@ func (s *Server) handlePassword(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleSavesDownload(w http.ResponseWriter, r *http.Request) {
 	root := s.cfg.DataRoot
 	if _, err := os.Stat(root); err != nil {
-		writeJSON(w, http.StatusNotFound, map[string]any{"error": "data volume not mounted"})
+		writeJSON(w, http.StatusNotFound, map[string]any{jsonKeyError: "data volume not mounted"})
 		return
 	}
 	name := fmt.Sprintf("dragonwilds-saves-%s.tar.gz", time.Now().UTC().Format("20060102T150405Z"))
@@ -294,12 +302,12 @@ func (s *Server) handleSavesDownload(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleBackupsList(w http.ResponseWriter, r *http.Request) {
 	dir := s.cfg.Backups
 	if dir == "" {
-		writeJSON(w, http.StatusOK, map[string]any{"backups": []any{}, "note": "backup volume not mounted"})
+		writeJSON(w, http.StatusOK, map[string]any{jsonKeyBackups: []any{}, "note": "backup volume not mounted"})
 		return
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]any{"backups": []any{}, "note": err.Error()})
+		writeJSON(w, http.StatusOK, map[string]any{jsonKeyBackups: []any{}, "note": err.Error()})
 		return
 	}
 	type item struct {
@@ -317,22 +325,22 @@ func (s *Server) handleBackupsList(w http.ResponseWriter, r *http.Request) {
 		}
 		list = append(list, item{Name: e.Name(), Size: info.Size()})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"backups": list})
+	writeJSON(w, http.StatusOK, map[string]any{jsonKeyBackups: list})
 }
 
 func (s *Server) handleBackupDownload(w http.ResponseWriter, r *http.Request) {
 	name := filepath.Base(r.URL.Query().Get("name"))
 	if name == "" || name != filepath.Base(name) || !strings.HasSuffix(name, ".tar.gz") {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid name"})
+		writeJSON(w, http.StatusBadRequest, map[string]any{jsonKeyError: "invalid name"})
 		return
 	}
 	path := filepath.Join(s.cfg.Backups, name)
 	f, err := os.Open(path)
 	if err != nil {
-		writeJSON(w, http.StatusNotFound, map[string]any{"error": "not found"})
+		writeJSON(w, http.StatusNotFound, map[string]any{jsonKeyError: "not found"})
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	w.Header().Set("Content-Type", "application/gzip")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, name))
 	_, _ = io.Copy(w, f)
@@ -340,12 +348,12 @@ func (s *Server) handleBackupDownload(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleBackupRun(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Runtime == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "kubernetes client unavailable"})
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{jsonKeyError: errK8sUnavailable})
 		return
 	}
 	name, err := s.cfg.Runtime.TriggerBackup(r.Context())
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		writeJSON(w, http.StatusInternalServerError, map[string]any{jsonKeyError: err.Error()})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "job": name})

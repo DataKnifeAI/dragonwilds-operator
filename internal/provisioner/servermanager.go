@@ -57,7 +57,7 @@ func ServerManagerRoleNameFor(server *dragonwildsv1alpha1.DragonwildsServer) str
 
 func serverManagerLabels(server *dragonwildsv1alpha1.DragonwildsServer) map[string]string {
 	return map[string]string{
-		LabelAppName:      "dragonwilds-server",
+		LabelAppName:      AppName,
 		LabelAppInstance:  server.Name,
 		LabelAppManagedBy: ManagedBy,
 		LabelAppComponent: ComponentServerManager,
@@ -88,25 +88,25 @@ func BuildServerManagerRole(server *dragonwildsv1alpha1.DragonwildsServer, secre
 				APIGroups:     []string{"apps"},
 				Resources:     []string{"deployments"},
 				ResourceNames: []string{deploymentName(server)},
-				Verbs:         []string{"get", "patch", "update"},
+				Verbs:         []string{verbGet, verbPatch, verbUpdate},
 			},
 			{
 				APIGroups:     []string{dragonwildsv1alpha1.GroupVersion.Group},
 				Resources:     []string{"dragonwildsservers"},
 				ResourceNames: []string{server.Name},
-				Verbs:         []string{"get", "patch", "update"},
+				Verbs:         []string{verbGet, verbPatch, verbUpdate},
 			},
 			{
 				APIGroups:     []string{""},
 				Resources:     []string{"secrets"},
 				ResourceNames: []string{secretName},
-				Verbs:         []string{"get", "patch", "update"},
+				Verbs:         []string{verbGet, verbPatch, verbUpdate},
 			},
 			{
 				APIGroups:     []string{"batch"},
 				Resources:     []string{"cronjobs"},
 				ResourceNames: []string{backupCronJobName(server)},
-				Verbs:         []string{"get"},
+				Verbs:         []string{verbGet},
 			},
 			{
 				APIGroups: []string{"batch"},
@@ -141,7 +141,7 @@ func BuildServerManagerRoleBinding(server *dragonwildsv1alpha1.DragonwildsServer
 func serverManagerSidecar(server *dragonwildsv1alpha1.DragonwildsServer, secretName string) corev1.Container {
 	port := config.ServerManagerPort(server.Spec)
 	mounts := []corev1.VolumeMount{
-		{Name: "data", MountPath: serverManagerDataPath},
+		{Name: VolumeData, MountPath: serverManagerDataPath},
 	}
 	env := []corev1.EnvVar{
 		{Name: "SERVER_MANAGER_LISTEN", Value: fmt.Sprintf(":%d", port)},
@@ -168,7 +168,7 @@ func serverManagerSidecar(server *dragonwildsv1alpha1.DragonwildsServer, secretN
 	}
 	if server.Spec.Backup.Enabled {
 		env = append(env, corev1.EnvVar{Name: "SERVER_MANAGER_BACKUPS", Value: serverManagerBackupsPath})
-		mounts = append(mounts, corev1.VolumeMount{Name: "backups", MountPath: serverManagerBackupsPath})
+		mounts = append(mounts, corev1.VolumeMount{Name: VolumeBackups, MountPath: serverManagerBackupsPath})
 	}
 	return corev1.Container{
 		Name:            containerServerManager,
